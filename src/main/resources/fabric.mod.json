@@ -1,0 +1,3 @@
+{"schemaVersion":1,"id":"jexox","version":"1.0.0","name":"Jexox Client","environment":"client",
+ "entrypoints":{"client":["dev.jexox.JexoxClient"]},
+ "depends":{"minecraft":"1.21.11","fabric-api":"*","java":">=21"}}
