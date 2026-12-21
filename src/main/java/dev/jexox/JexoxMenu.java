@@ -114,12 +114,12 @@ public class JexoxMenu extends Screen {
         g.fill(x + w - 1, y + 3, x + w, y + h - 3, c);
     }
 
-    private void pill(int px, int py, int w, String label, java.util.function.BooleanSupplier active, Runnable action) {
+    private void pill(int px, int py, int w, String label, java.util.function.BooleanSupplier selected, Runnable action) {
         addRenderableWidget(new AbstractWidget(px, py, w, 22, Component.literal(label)) {
             private float glow;
             @Override
             protected void renderWidget(GuiGraphics g, int mx, int my, float d) {
-                glow += ((isHovered() || active.getAsBoolean() ? 1f : 0f) - glow) * 0.25f;
+                glow += ((isHovered() || selected.getAsBoolean() ? 1f : 0f) - glow) * 0.25f;
                 int lift = Math.round(glow * 2);
                 if (lift > 0) round(g, getX() - 1, getY() - lift - 1, width + 2, height + 2, 0x668B5CF6);
                 int c = 0xFF000000 | (int) (34 + glow * 90) << 16 | (int) (30 + glow * 45) << 8 | (int) (50 + glow * 180);
