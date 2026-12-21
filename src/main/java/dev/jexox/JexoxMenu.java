@@ -12,7 +12,7 @@ import net.minecraft.world.item.Items;
 import java.util.*;
 
 public class JexoxMenu extends Screen {
-    private static final String[] TABS = {"Auction", "Giveaway", "Board"};
+    private static final String[] TABS = {"Auction", "Giveaway", "Players", "Board"};
     private static int tab;
     private final JexoxClient jx;
     private final List<ItemStack> shown = new ArrayList<>();
@@ -29,10 +29,10 @@ public class JexoxMenu extends Screen {
     protected void init() {
         x = width / 2 - 160;
         y = height / 2 - 105;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             int n = i;
             pill(x + 8, y + 34 + i * 26, 68, TABS[i], () -> tab == n, () -> {
-                if (n == 2) minecraft.setScreen(new LeaderboardScreen(jx));
+                if (n == 3) minecraft.setScreen(new LeaderboardScreen(jx));
                 else { tab = n; rebuildWidgets(); }
             });
         }
@@ -44,15 +44,18 @@ public class JexoxMenu extends Screen {
             pill(x + 90, y + 176, 105, "Start auction", () -> false, this::start);
             pill(x + 205, y + 176, 105, "Pick winner", () -> false, this::winner);
         } else if (tab == 1) {
-            pill(x + 90, y + 176, 105, "Start giveaway", () -> jx.giveaway, () -> {
-                jx.entrants.clear();
-                jx.giveaway = true;
-                jx.say("Giveaway open. Ask players to type !join in chat.");
+            box(y + 34, "Prize, e.g. $1B", jx.prize, v -> jx.prize = v);
+            pill(x + 90, y + 60, 105, "Open entries", () -> jx.giveaway, () -> { jx.giveaway = true; jx.showCard = true; });
+            pill(x + 205, y + 60, 105, "Close entries", () -> false, () -> jx.giveaway = false);
+            pill(x + 90, y + 88, 105, "Join myself", () -> false, () -> jx.entrants.add(minecraft.getUser().getName()));
+            pill(x + 205, y + 88, 105, "New / clear", () -> false, () -> { jx.entrants.clear(); jx.giveaway = false; jx.showCard = false; });
+            pill(x + 90, y + 116, 220, "Game (click to change)", () -> false, () -> jx.game = (jx.game + 1) % Games.NAMES.length);
+            pill(x + 90, y + 176, 220, "Start live game", () -> true, () -> {
+                if (jx.entrants.isEmpty()) { jx.say("Nobody has joined yet."); return; }
+                jx.giveaway = false;
+                jx.showCard = false;
+                minecraft.setScreen(new Games(jx, jx.game));
             });
-            pill(x + 205, y + 176, 105, "Draw winner", () -> false, this::draw);
-        } else {
-            pill(x + 90, y + 176, 105, "Show on screen", () -> jx.cfg.showBoard, () -> { jx.cfg.showBoard ^= true; jx.save(); });
-            pill(x + 205, y + 176, 105, "Test effect", () -> false, () -> { onClose(); jx.shows.show("JEXOX CLIENT", 6); });
         }
     }
 
@@ -123,11 +126,10 @@ public class JexoxMenu extends Screen {
             @Override
             protected void renderWidget(GuiGraphics g, int mx, int my, float d) {
                 glow += ((isHovered() || selected.getAsBoolean() ? 1f : 0f) - glow) * 0.25f;
-                int lift = Math.round(glow * 2);
-                if (lift > 0) round(g, getX() - 1, getY() - lift - 1, width + 2, height + 2, 0x668B5CF6);
-                int c = 0xFF000000 | (int) (34 + glow * 90) << 16 | (int) (30 + glow * 45) << 8 | (int) (50 + glow * 180);
-                round(g, getX(), getY() - lift, width, height, c);
-                g.drawCenteredString(font, label, getX() + width / 2, getY() + 7 - lift, 0xFFFFFFFF);
+                boolean on = selected.getAsBoolean();
+                g.fill(getX(), getY(), getX() + width, getY() + height, on ? 0xFFD9861F : glow > 0.5f ? 0xFF453A5A : 0xFF2A2438);
+                g.fill(getX(), getY() + height - 2, getX() + (int) (width * glow), getY() + height, 0xFFFFA83D);
+                g.drawCenteredString(font, label, getX() + width / 2, getY() + 7, 0xFFFFFFFF);
             }
             @Override
             public void onClick(MouseButtonEvent e, boolean dbl) { action.run(); }
@@ -143,7 +145,7 @@ public class JexoxMenu extends Screen {
                 if (i >= shown.size()) return;
                 ItemStack s = shown.get(i);
                 boolean on = isHovered() || picked != null && picked.getItem() == s.getItem();
-                round(g, getX(), getY(), 20, 20, on ? 0xFF8B5CF6 : 0xFF221E32);
+                round(g, getX(), getY(), 20, 20, on ? 0xFFD9861F : 0xFF221E32);
                 g.renderItem(s, getX() + 2, getY() + (isHovered() ? 1 : 2));
             }
             @Override
@@ -160,27 +162,23 @@ public class JexoxMenu extends Screen {
         g.fill(0, 0, width, height, 0xAA05030A);
         round(g, x, y, 320, 210, 0xF5141120);
         round(g, x + 4, y + 28, 76, 178, 0xFF1B1729);
-        g.drawString(font, "§lJEXOX§r CLIENT", x + 12, y + 11, 0xFFB79CFF);
+        g.drawString(font, "§lJEXOX§r CLIENT", x + 12, y + 11, 0xFFFFA83D);
         if (tab == 0) {
             round(g, x + 90, y + 34, 220, 20, 0xFF221E32);
             round(g, x + 90, y + 148, 220, 20, 0xFF221E32);
         } else if (tab == 1) {
-            g.drawCenteredString(font, "Free to enter: players type !join", x + 200, y + 34, 0xFFAAAAAA);
-            g.drawCenteredString(font, jx.entrants.size() + " entries (scroll for more)", x + 200, y + 47, 0xFFFFD700);
-            var names = new ArrayList<>(jx.entrants);
-            scroll = Math.max(0, Math.min(scroll, (names.size() - 1) / 2 - 6));
-            for (int i = scroll * 2; i < Math.min(names.size(), scroll * 2 + 14); i++) {
-                int nx = x + 90 + i % 2 * 112, ny = y + 60 + (i / 2 - scroll) * 16;
-                round(g, nx, ny, 108, 14, 0xFF221E32);
-                g.drawString(font, names.get(i), nx + 5, ny + 3, 0xFFFFFFFF);
-            }
+            round(g, x + 90, y + 34, 220, 20, 0xFF221E32);
+            g.drawCenteredString(font, "Game: " + Games.NAMES[jx.game], x + 200, y + 146, 0xFFFFA83D);
+            g.drawCenteredString(font, jx.entrants.size() + " entries", x + 200, y + 161, 0xFFFFFFFF);
         } else {
-            int rank = 0;
-            for (var e : jx.cfg.board.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(8).toList()) {
-                int ry = y + 34 + rank * 17;
-                round(g, x + 90, ry, 220, 15, rank == 0 ? 0xFF4A3A12 : 0xFF221E32);
-                g.drawString(font, ++rank + ". " + e.getKey(), x + 96, ry + 4, 0xFFFFFFFF);
-                g.drawString(font, Shows.money(e.getValue()), x + 260, ry + 4, 0xFF7CFFB2);
+            var names = new ArrayList<>(jx.entrants);
+            g.drawString(font, names.size() + " players (scroll)", x + 90, y + 34, 0xFFFFA83D);
+            scroll = Math.max(0, Math.min(scroll, (names.size() - 1) / 2 - 8));
+            for (int i = scroll * 2; i < Math.min(names.size(), scroll * 2 + 18); i++) {
+                int nx = x + 90 + i % 2 * 112, ny = y + 48 + (i / 2 - scroll) * 17;
+                g.fill(nx, ny, nx + 108, ny + 16, 0xFF221E32);
+                g.renderItem(Shows.head(names.get(i)), nx + 1, ny);
+                g.drawString(font, names.get(i), nx + 19, ny + 4, 0xFFFFFFFF);
             }
         }
     }

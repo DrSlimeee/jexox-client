@@ -34,7 +34,9 @@ public class JexoxClient implements ClientModInitializer {
     private final Path file = FabricLoader.getInstance().getConfigDir().resolve("jexox.json");
     final Shows shows = new Shows();
     final Set<String> entrants = new LinkedHashSet<>();
-    boolean giveaway;
+    boolean giveaway, showCard;
+    String prize = "", lastJoinLine = "none yet";
+    int game;
     String lastMoneyLine = "none yet";
     Config cfg = new Config();
     private boolean keyWasDown, openMenu, unlocked;
@@ -55,10 +57,10 @@ public class JexoxClient implements ClientModInitializer {
             .then(literal("test").then(argument("amount", StringArgumentType.word()).executes(c -> {
                 pay("TestPlayer", StringArgumentType.getString(c, "amount"), false); return 1; })))
             .then(literal("panel").executes(c -> { shows.hidePanel ^= true; return 1; }))
-            .then(literal("debug").executes(c -> { say("Last money line: " + lastMoneyLine); return 1; }))
+            .then(literal("debug").executes(c -> { say("Last money line: " + lastMoneyLine); say("Last join line: " + lastJoinLine); return 1; }))
             .then(literal("resetboard").executes(c -> { cfg.board.clear(); save(); say("Leaderboard cleared."); return 1; }))));
 
-        HudRenderCallback.EVENT.register((g, tick) -> shows.render(g, cfg));
+        HudRenderCallback.EVENT.register((g, tick) -> { shows.render(g, cfg); Games.card(g, this); });
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean down = InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
@@ -86,8 +88,9 @@ public class JexoxClient implements ClientModInitializer {
     private void join(String line, String sender) {
         String text = line.replaceAll("§.", "").trim();
         String lower = text.toLowerCase(Locale.ROOT);
-        if (!giveaway || !lower.endsWith("!join")) return;
-        String head = text.substring(0, lower.length() - 5);
+        if (lower.contains("!join")) lastJoinLine = text;
+        if (!giveaway || !lower.contains("!join") || lower.contains("type !join")) return;
+        String head = text.substring(0, lower.indexOf("!join"));
         var connection = Minecraft.getInstance().getConnection();
         if (sender == null && connection != null) {
             for (var info : connection.getOnlinePlayers()) {
